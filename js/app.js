@@ -103,7 +103,7 @@ const ideesTriees = p => p.idees.map((x, k) => [x, k]).sort((a, b) => (b[0].favo
 function carteIdee(p, i) {
   const magasin = Core.magasinIdee(i);
   return `<article class="carte idee s-${i.statut}">${cad(i.statut)}<div class="corps-idee"><div class="t">${i.favori ? '<span class="fav" role="img" aria-label="coup de cœur">★</span> ' : ''}${e(i.texte)}</div>` +
-    `<div class="m">${p.moi ? '' : chip('s-' + i.statut, Core.LIBELLES[i.statut]) + ' '}${prixTxt(i)}${occHtml(i)}${magasin && !p.moi ? ` · <span class="magasin">${e(magasin)}</span>` : ''}${lienHtml(i)}</div>${i.note ? `<div class="m">${e(i.note)}</div>` : ''}</div>` +
+    `<div class="m">${p.moi ? '' : chip('s-' + i.statut, Core.LIBELLES[i.statut]) + ' '}${prixTxt(i)}${occHtml(i)}${magasin && !p.moi ? ` · <span class="magasin">${e(magasin)}</span>` : ''}${lienHtml(i)}</div>${p.moi ? '' : i.noteProprio ? `<div class="m">${e(i.noteProprio)}</div>` : ''}${i.note ? `<div class="m">${p.moi ? '' : '🔒 '}${e(i.note)}</div>` : ''}</div>` +
     `<div class="actions">${!p.moi && ETAPE[i.statut] ? `<button class="btn petit" data-act="suivant" data-p="${p.id}" data-i="${i.id}">${ETAPE[i.statut]}</button>` : ''}` +
     `${p.moi ? `<button class="btn plat petit" data-act="fav" data-p="${p.id}" data-i="${i.id}" aria-pressed="${!!i.favori}">${i.favori ? '★ Coup de cœur' : '☆ Coup de cœur'}</button>` : ''}<a class="btn plat petit" href="#/p/${p.id}/idee/${i.id}">Modifier</a></div></article>`;
 }
@@ -123,8 +123,10 @@ function vueFiche(p) {
     (p.statut === 'a_demander' ? `<a class="btn" href="#/p/${p.id}/demander">Demander sa liste</a>` : '') +
     (p.statut === 'demandee' ? `<a class="btn ${due ? '' : 'plat'}" href="#/p/${p.id}/demander">Relancer</a><button class="btn plat" data-act="recue" data-id="${p.id}">Marquer comme reçue</button>` : '') +
     `<a class="btn ${p.statut === 'demandee' && !due ? '' : 'plat'}" href="#/p/${p.id}/coller">Coller la réponse reçue</a></div>`) +
-    bilanHtml(Core.bilan(p)) + (c.choisis ? barre(c.avancement) : '') + aSavoir(p.profil, p.nom) + `<h2>${plur(p.idees.length, 'idée')}</h2>${ideesTriees(p).map(i => carteIdee(p, i)).join('')}` +
+    bilanHtml(Core.bilan(p)) + (c.choisis ? barre(c.avancement) : '') + aSavoir(p.profil, p.nom) +
+    (p.partage && !D.personnes.some(x => x.moi) ? '<div class="carte apropos"><b>Tu veux ta propre liste de Noël ?</b><p class="aide">Fais la tienne en deux minutes et envoie-la à qui tu veux.</p><a class="btn vert" href="#/nouvelle/moi">Faire ma liste</a></div>' : '') + `<h2>${plur(p.idees.length, 'idée')}</h2>${ideesTriees(p).map(i => carteIdee(p, i)).join('')}` +
     `<a class="btn plat" href="#/p/${p.id}/idee/nouvelle">+ Ajouter une idée</a>` +
+    (p.idees.length ? `<button class="btn plat" data-act="partagerListe" data-id="${p.id}">${PEUT_ENVOYER ? 'Partager cette liste…' : 'Copier cette liste'}</button>` : '') +
     `<button class="btn danger" data-act="suppP" data-sur data-id="${p.id}">Supprimer cette personne</button>`;
 }
 
@@ -390,15 +392,12 @@ const actions = {
     if (p.statut === 'demandee') p.relanceLe = auj; else { p.statut = 'demandee'; p.demandeLe = auj; p.relanceLe = null; }
     sauver(); location.replace('#/p/' + p.id);
   },
-  partagerListe(d) {
-    const p = personne(d.id), lien = D.site ? Core.lienListe(D.site + 'liste.html', p.nom, p.idees, p.id, p.profil) : '';
-    const texte = (lien ? `Ma liste de Noël à regarder ici : ${lien}\n\n` : '') + Core.texteListe(p.idees, p.profil);
-    partager(texte, 'Ma liste de Noël');
+  partagerListe(d) {                                                  // ma liste ou celle de n'importe qui : seulement ce qui est à son auteur (voir Core.versPartage)
+    const p = personne(d.id), v = Core.versPartage(p), titre = p.moi ? 'Ma liste de Noël' : `Liste de Noël de ${p.nom}`;
+    const lien = D.site ? Core.lienListe(D.site + 'liste.html', v.nom, v.idees, v.id, v.profil) : '';
+    const texte = (lien ? `${titre} à regarder ici : ${lien}\nVoici le lien : il ouvre l'app Listes de Noël, sans compte, pour ajouter cette liste et faire la tienne.\n\n` : '') + Core.texteListe(v.idees, v.profil, titre, p.moi ? 'moi' : p.nom);
+    partager(texte, titre);
   },
-  fav(d) { const i = personne(d.p).idees.find(x => x.id === d.i); i.favori = !i.favori; sauver(); render(); },
-  modeAchat(d) { modeAchat = d.m; render(); },
-  copierCourses() { copier(Core.texteCourses(Core.aAcheterParMagasin(D.personnes.filter(p => !p.moi)))).then(() => toast('Liste de courses copiée')); },
-  sortirProche() { D.demande = null; sauver(); location.hash = '#/'; render(); },
   suppG(d) { D.groupes = D.groupes.filter(g => g !== d.g); sauver(); render(); toast('Groupe supprimé'); },
   partagerApk() { A.partagerApp(); },
   partagerLienApp() { partager(`Installe Listes de Noël pour écrire ta liste de Noël : ${D.site}\n(Sur iPhone : Partager, puis « Sur l'écran d'accueil ». Sur Android : menu ⋮, puis « Ajouter à l'écran d'accueil ».)`, 'Listes de Noël'); },

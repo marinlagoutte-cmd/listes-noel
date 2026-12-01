@@ -21,6 +21,7 @@ if (!l) {
       (i.url ? `<div class="actions"><a class="btn plat petit" href="${e(i.url)}" target="_blank" rel="noopener noreferrer">Voir sur le site</a></div>` : '') + '</article>').join('') +
     (frag ? `<a class="btn vert" id="ajouter" href="${e(lienApp)}">Ajouter à mon app</a>` : '') +
     '<button class="btn plat" id="copier" type="button">Copier le lien (pour l\'ajouter à la main)</button>' +
+    '<p class="aide">Sans compte : la liste est ajoutée à ton app, et tu pourras faire la tienne ensuite.</p>' +
     '<p class="aide">Cette liste est contenue dans l\'adresse de la page : rien n\'est enregistré sur un serveur.</p>';
   const c = document.getElementById('copier');
   c.addEventListener('click', () => (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(

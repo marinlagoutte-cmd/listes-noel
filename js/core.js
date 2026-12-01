@@ -231,7 +231,8 @@ const Core = (() => {
           occasion: i.occasion === 'oui' || i.occasion === 'non' ? i.occasion : null,   // d'occasion possible : oui / non / inconnu
           favori: i.favori === true,                                                    // coup de cœur ★ (priorité)
           magasin: court(i.magasin, 40),                                                // vide = déduit du lien (magasinIdee)
-          note: txt(i.note).trim(),
+          note: txt(i.note).trim(),                                                     // MA note (privée) ; sur la liste de quelqu'un d'autre, la sienne est dans noteProprio
+          noteProprio: court(i.noteProprio),                                            // note de l'auteur d'une liste reçue (taille, couleur…) : partageable avec elle
         })),
       })),
     };
@@ -261,10 +262,17 @@ const Core = (() => {
   // ---------- partager une liste (idées, prix, liens, occasion) ----------
   const libOcc = o => (o === 'oui' ? 'occasion OK' : o === 'non' ? 'neuf seulement' : '');
   // Texte lisible partout et relu tel quel par « Coller la réponse » : « 1. Un livre – 20€ – occasion OK – https://… »
-  const texteListe = (idees, profil) => 'Ma liste de Noël :\n' + idees.map((i, k) =>
+  const texteListe = (idees, profil, titre = 'Ma liste de Noël', sujet = 'moi') => titre + ' :\n' + idees.map((i, k) =>
     `${k + 1}. ${i.favori ? '★ ' : ''}${[i.texte + (i.note ? ` (${i.note})` : ''), i.prix != null ? `${i.prix}€` : '', libOcc(i.occasion), i.url || ''].filter(Boolean).join(' – ')}`).join('\n') +
-    (profilRempli(profil) ? '\n\nÀ savoir sur moi :' + [['Tailles', profil.tailles], ['Goûts', profil.gouts], ['À éviter', profil.eviter], ['Surprends-moi', profil.surprise ? 'oui' : ''], ['Commentaire', profil.commentaire]]
+    (profilRempli(profil) ? `\n\nÀ savoir sur ${sujet} :` + [['Tailles', profil.tailles], ['Goûts', profil.gouts], ['À éviter', profil.eviter], ['Surprends-moi', profil.surprise ? 'oui' : ''], ['Commentaire', profil.commentaire]]
       .filter(([, v]) => v).map(([k, v]) => `\n${k} : ${v}`).join('') : '');
+  // Ce qu'on peut repartager d'une liste (la mienne ou celle d'un autre) : ses idées, prix estimés, liens, occasion, ★ et SA note ; jamais mes notes, mes achats, mon budget.
+  // Le petit mot d'une liste reçue était pour moi : il ne part pas. L'identifiant d'origine est gardé : une liste repartagée remplace l'originale chez celui qui l'a déjà.
+  function versPartage(p) {
+    return { id: p.partage ? p.partage.id : p.id, nom: p.nom,
+      idees: p.idees.map(i => ({ texte: i.texte, prix: i.prix, url: i.url, occasion: i.occasion, favori: !!i.favori, note: (p.moi ? i.note : i.noteProprio) || '' })),
+      profil: p.moi ? profilNet(p.profil) : { ...profilNet(p.profil), commentaire: '' } };
+  }
   // La liste voyage dans l'adresse (après le #, jamais envoyé à un serveur) : base + '#' + JSON en base64 sûr pour les URL.
   const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const deb64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
@@ -301,14 +309,14 @@ const Core = (() => {
     const anciennes = p.idees.slice(), idees = [];
     for (const n of liste.idees) {
       const j = anciennes.findIndex(a => cle(a) === cle(n)), a = j >= 0 ? anciennes.splice(j, 1)[0] : null;
-      idees.push(a ? { ...a, prix: n.prix, url: n.url, occasion: n.occasion, favori: !!n.favori, note: n.note || a.note }
-        : { id: nouvelId(), texte: n.texte, prix: n.prix, url: n.url, occasion: n.occasion, favori: !!n.favori, magasin: '', statut: 'idee', prixReel: null, note: n.note || '' });
+      idees.push(a ? { ...a, prix: n.prix, url: n.url, occasion: n.occasion, favori: !!n.favori, noteProprio: n.note || '' }
+        : { id: nouvelId(), texte: n.texte, prix: n.prix, url: n.url, occasion: n.occasion, favori: !!n.favori, magasin: '', statut: 'idee', prixReel: null, note: '', noteProprio: n.note || '' });
     }
     return idees.concat(anciennes.filter(a => a.statut !== 'idee'));
   }
 
   return { STATUTS, STATUTS_PERSONNE, LIBELLES, MODELE, RELANCE, aujourdhui, iso, joursEntre, ajouterJours, dateFr, dateCourte,
     joursAvantNoel, nombre, eur, decouper, cout, bilan, bilanTotal, suivant, aAcheter, dernierContact, joursSansReponse,
-    relances, message, nouvelId, profilVide, profilNet, profilRempli, profilDepuis, magasinDe, magasinIdee, aAcheterParMagasin, texteCourses, compteurs, normaliser, siteDepuisPage, SITE_PUBLIE, exporter, importer, lien, libOcc, texteListe, lienListe, decoderListe, fusionner, lienDemande, decoderDemande, groupes };
+    relances, message, nouvelId, profilVide, profilNet, profilRempli, profilDepuis, magasinDe, magasinIdee, aAcheterParMagasin, texteCourses, compteurs, normaliser, siteDepuisPage, SITE_PUBLIE, exporter, importer, lien, libOcc, texteListe, versPartage, lienListe, decoderListe, fusionner, lienDemande, decoderDemande, groupes };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
